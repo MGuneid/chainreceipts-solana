@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChainReceipts — Verifiable Solana Analytics &amp; Provenance Briefs</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>ChainReceipts</h1>
+        <p class="subtitle">Verifiable Solana DEX Liquidity Flows &amp; Cryptographic API Receipts</p>
+      </div>
+      <div class="topbar-right">
+        <button id="export-brief-btn" class="btn-primary" type="button">Export Verified Brief (.md)</button>
+        <a class="attribution-badge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+          Data by CoinGecko API
+        </a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="kpi-strip">
+        <div class="kpi-card">
+          <span class="label">Unique Solana Pools</span>
+          <strong id="kpi-pools">—</strong>
+          <button id="verify-overview-btn" class="receipt-link" type="button">Verify SHA-256 Receipt</button>
+        </div>
+        <div class="kpi-card">
+          <span class="label">Combined Liquidity</span>
+          <strong id="kpi-liq">—</strong>
+          <span class="muted">Cross-DEX reserve snapshot</span>
+        </div>
+        <div class="kpi-card">
+          <span class="label">Combined 24h Volume</span>
+          <strong id="kpi-vol">—</strong>
+          <span class="muted">Verified via CoinGecko Onchain</span>
+        </div>
+      </section>
+
+      <section class="grid-main">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Solana DEX Liquidity &amp; Volume Flow</h2>
+            <span id="receipt-badges" class="receipt-badges"></span>
+          </div>
+          <div id="dex-flow-chart" class="flow-chart">Loading flow chart...</div>
+
+          <h3>Top Solana Long-Tail Pools (Click to Inspect 300-Trade Tape)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pool</th>
+                  <th>DEX</th>
+                  <th>Liquidity</th>
+                  <th>24h Volume</th>
+                  <th>24h Chg</th>
+                </tr>
+              </thead>
+              <tbody id="pools-body">
+                <tr><td colspan="5" class="muted">Loading pools...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="panel">
+          <div class="panel-head">
+            <h2>Live Trade Tape &amp; Pressure</h2>
+            <button id="verify-tape-btn" class="receipt-link" type="button" disabled>Verify Tape Receipt</button>
+          </div>
+          <div id="tape-summary" class="tape-summary">Select a pool on the left to load live trade provenance.</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Side</th>
+                  <th>Volume USD</th>
+                  <th>Maker</th>
+                  <th>Solscan</th>
+                </tr>
+              </thead>
+              <tbody id="tape-body">
+                <tr><td colspan="4" class="muted">Waiting for pool selection...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </aside>
+      </section>
+
+      <section id="brief-preview-panel" class="panel hidden">
+        <div class="panel-head">
+          <h2>Exported Research Brief (Markdown with SHA-256 Receipt Footnotes)</h2>
+          <button id="close-brief-btn" class="receipt-link" type="button">Close</button>
+        </div>
+        <pre id="brief-preview" class="code-box"></pre>
+      </section>
+    </main>
+
+    <div id="receipt-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="panel-head">
+          <h2>Cryptographic Data Receipt</h2>
+          <button id="close-modal-btn" class="receipt-link" type="button">Close</button>
+        </div>
+        <pre id="modal-json" class="code-box"></pre>
+        <div class="muted">Every metric originates live from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data by CoinGecko API</a>.</div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>ChainReceipts — Verifiable Analytics &amp; Media Provenance</span>
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data by CoinGecko API</a>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
