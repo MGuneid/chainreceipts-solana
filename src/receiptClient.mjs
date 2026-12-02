@@ -1,0 +1,155 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function loadLocalEnv(cwd = process.cwd()) {
+  const envPath = path.join(cwd, '.env');
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const k = trimmed.slice(0, eq).trim();
+    let v = trimmed.slice(eq + 1).trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+      v = v.slice(1, -1);
+    }
+    if (!process.env[k]) process.env[k] = v;
+  }
+}
+
+export function hashPayload(rawText) {
+  return crypto.createHash('sha256').update(String(rawText)).digest('hex');
+}
+
+export function makeReceiptId(endpoint, sha256Payload) {
+  return `rcpt_${crypto.createHash('sha256').update(`${endpoint}:${sha256Payload}`).digest('hex').slice(0, 14)}`;
+}
+
+export class ReceiptCoinGeckoClient {
+  constructor(options = {}) {
+    loadLocalEnv();
+    this.tier = (options.tier || process.env.COINGECKO_API_TIER || 'demo').toLowerCase() === 'pro' ? 'pro' : 'demo';
+    this.apiKey = (options.apiKey ?? process.env.COINGECKO_API_KEY ?? '').trim();
+    this.baseUrl = this.tier === 'pro' ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3';
+    this.authHeader = this.tier === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
+    this.cacheTtlMs = options.cacheTtlMs ?? 60_000;
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
+    this.cache = new Map();
+    this.receiptStore = new Map();
+  }
+
+  statusSummary() {
+    return {
+      tier: this.tier,
+      baseUrl: this.baseUrl,
+      keyConfigured: this.apiKey.length > 0,
+      receiptsStored: this.receiptStore.size,
+    };
+  }
+
+  saveReceipt(receipt) {
+    if (this.receiptStore.size >= 100) {
+      const oldestKey = this.receiptStore.keys().next().value;
+      this.receiptStore.delete(oldestKey);
+    }
+    this.receiptStore.set(receipt.receiptId, receipt);
+  }
+
+  getReceipt(receiptId) {
+    return this.receiptStore.get(receiptId) || null;
+  }
+
+  buildReceipt({ endpoint, httpStatus, fetchedAtUtc, rawText, parsed }) {
+    const sha256Payload = hashPayload(rawText);
+    const receiptId = makeReceiptId(endpoint, sha256Payload);
+    const itemCount = Array.isArray(parsed?.data) ? parsed.data.length : parsed?.data ? 1 : 0;
+    const sampleFields = Array.isArray(parsed?.data) && parsed.data[0]?.attributes
+      ? Object.keys(parsed.data[0].attributes).slice(0, 12)
+      : parsed?.data?.attributes
+        ? Object.keys(parsed.data.attributes).slice(0, 12)
+        : Object.keys(parsed || {}).slice(0, 12);
+
+    const receipt = {
+      receiptId,
+      endpoint,
+      sourceUrl: `${this.baseUrl}${endpoint}`,
+      fetchedAtUtc,
+      httpStatus,
+      sha256Payload,
+      itemCount,
+      sampleFields,
+      rawPayload: parsed,
+    };
+    this.saveReceipt(receipt);
+    return receipt;
+  }
+
+  async fetchWithReceipt(endpoint) {
+    const url = `${this.baseUrl}${endpoint}`;
+    const now = Date.now();
+    const cached = this.cache.get(url);
+    if (cached && cached.expiresAt > now) {
+      return { ...cached.value, cached: true };
+    }
+
+    const headers = { Accept: 'application/json', 'User-Agent': 'ChainReceipts/1.0' };
+    if (this.apiKey) headers[this.authHeader] = this.apiKey;
+
+    let lastStatus = 0;
+    let lastError = '';
+    for (let i = 0; i < 3; i += 1) {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 15_000);
+      try {
+        const res = await this.fetchImpl(url, { headers, signal: ac.signal });
+        clearTimeout(timer);
+        lastStatus = res.status;
+        const rawText = await res.text();
+        if (res.status === 200) {
+          const parsed = JSON.parse(rawText);
+          const fetchedAtUtc = new Date().toISOString();
+          const receipt = this.buildReceipt({
+            endpoint,
+            httpStatus: 200,
+            fetchedAtUtc,
+            rawText,
+            parsed,
+          });
+          const result = { ok: true, status: 200, receipt, data: parsed, cached: false };
+          this.cache.set(url, { expiresAt: now + this.cacheTtlMs, value: result });
+          return result;
+        }
+        lastError = `HTTP ${res.status}: ${rawText.slice(0, 160)}`;
+        if (res.status !== 429 && res.status < 500) break;
+      } catch (err) {
+        clearTimeout(timer);
+        lastError = err?.name === 'AbortError' ? 'Timeout (15s)' : (err?.message || 'Fetch error');
+      }
+      if (i < 2) await new Promise((r) => setTimeout(r, 500 * 2 ** i));
+    }
+
+    return { ok: false, status: lastStatus, error: lastError, receipt: null, data: null, cached: false };
+  }
+
+  async getSolanaDexes() {
+    return this.fetchWithReceipt('/onchain/networks/solana/dexes?page=1');
+  }
+
+  async getTrendingPools(page = 1) {
+    return this.fetchWithReceipt(`/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&page=${page}`);
+  }
+
+  async getNewPools(page = 1) {
+    return this.fetchWithReceipt(`/onchain/networks/solana/new_pools?include=base_token,quote_token,dex&page=${page}`);
+  }
+
+  async getPoolTrades(poolAddress) {
+    return this.fetchWithReceipt(`/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/trades`);
+  }
+
+  async getTokenInfo(mint) {
+    return this.fetchWithReceipt(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/info`);
+  }
+}
