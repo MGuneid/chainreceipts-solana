@@ -61,6 +61,25 @@ export class ReceiptCoinGeckoClient {
     return this.receiptStore.get(receiptId) || null;
   }
 
+  /**
+   * Integrity re-check: re-hash the stored payload and compare with the digest taken at fetch time.
+   * This proves the stored data was not altered after it was fetched. It does not prove what CoinGecko sent.
+   */
+  verifyReceipt(receiptId) {
+    const r = this.receiptStore.get(receiptId);
+    if (!r) return null;
+    const recomputedSha256 = hashPayload(JSON.stringify(r.rawPayload));
+    return {
+      receiptId: r.receiptId,
+      endpoint: r.endpoint,
+      fetchedAtUtc: r.fetchedAtUtc,
+      sha256Payload: r.sha256Payload,
+      canonicalSha256: r.canonicalSha256,
+      recomputedSha256,
+      integrityOk: recomputedSha256 === r.canonicalSha256,
+    };
+  }
+
   buildReceipt({ endpoint, httpStatus, fetchedAtUtc, rawText, parsed }) {
     const sha256Payload = hashPayload(rawText);
     const receiptId = makeReceiptId(endpoint, sha256Payload);
@@ -78,6 +97,7 @@ export class ReceiptCoinGeckoClient {
       fetchedAtUtc,
       httpStatus,
       sha256Payload,
+      canonicalSha256: hashPayload(JSON.stringify(parsed)),
       itemCount,
       sampleFields,
       rawPayload: parsed,

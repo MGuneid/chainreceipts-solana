@@ -48,7 +48,14 @@ async function openReceiptModal(receiptId) {
     return;
   }
   const { rawPayload, ...meta } = d.receipt;
-  el('modal-json').textContent = JSON.stringify(
+  const vRes = await fetch(`/api/receipt-verify/${encodeURIComponent(receiptId)}`);
+  const v = await vRes.json();
+  const integrity = v.ok
+    ? `Integrity re-check: ${v.verification.integrityOk ? 'PASS' : 'FAIL'} (stored payload re-hashed to ${v.verification.recomputedSha256.slice(0, 16)}...)`
+    : 'Integrity re-check unavailable';
+  el('modal-json').textContent = `${integrity}
+
+` + JSON.stringify(
     { ...meta, previewRecord: Array.isArray(rawPayload?.data) ? rawPayload.data[0] : rawPayload?.data },
     null,
     2,

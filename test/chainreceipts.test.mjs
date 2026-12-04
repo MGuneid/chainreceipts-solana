@@ -37,8 +37,11 @@ test('aggregateDexFlows deduplicates pools, computes accurate volume shares, and
   assert.match(md, /Raydium/);
 });
 
-test('live HTTP integration serves CoinGecko overview, SHA-256 receipt lookup, trade tape, and brief export without secret leaks', async () => {
-  const client = new ReceiptCoinGeckoClient();
+const liveClient = new ReceiptCoinGeckoClient();
+const LIVE_SKIP = liveClient.apiKey ? false : 'COINGECKO_API_KEY not set (live integration test skipped)';
+
+test('live HTTP integration serves CoinGecko overview, SHA-256 receipt lookup, trade tape, and brief export without secret leaks', { skip: LIVE_SKIP }, async () => {
+  const client = liveClient;
   const server = createChainReceiptsServer({ client });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -84,4 +87,14 @@ test('live HTTP integration serves CoinGecko overview, SHA-256 receipt lookup, t
   } finally {
     server.close();
   }
+});
+
+test('verifyReceipt re-hashes the stored payload and detects tampering', () => {
+  const client = new ReceiptCoinGeckoClient({ apiKey: 'unit-test-key' });
+  const parsed = { data: [{ id: 'solana_pool1', attributes: { name: 'A / SOL' } }] };
+  const receipt = client.buildReceipt({ endpoint: '/onchain/test', httpStatus: 200, fetchedAtUtc: '2026-12-04T00:00:00Z', rawText: JSON.stringify(parsed), parsed });
+  assert.equal(client.verifyReceipt(receipt.receiptId).integrityOk, true);
+  receipt.rawPayload.data[0].attributes.name = 'TAMPERED';
+  assert.equal(client.verifyReceipt(receipt.receiptId).integrityOk, false);
+  assert.equal(client.verifyReceipt('rcpt_missing'), null);
 });

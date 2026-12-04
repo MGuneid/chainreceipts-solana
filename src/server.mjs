@@ -111,6 +111,15 @@ export function createChainReceiptsServer(options = {}) {
         });
       }
 
+      if (req.method === 'GET' && p.startsWith('/api/receipt-verify/')) {
+        const id = decodeURIComponent(p.slice('/api/receipt-verify/'.length)).trim();
+        const v = client.verifyReceipt(id);
+        if (!v) {
+          return sendJson(res, 404, { ok: false, error: 'Receipt not found (run /api/overview first)' });
+        }
+        return sendJson(res, 200, { ok: true, verification: v });
+      }
+
       if (req.method === 'GET' && p.startsWith('/api/receipt/')) {
         const id = decodeURIComponent(p.slice('/api/receipt/'.length)).trim();
         const rec = client.getReceipt(id);
@@ -148,7 +157,9 @@ export function createChainReceiptsServer(options = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 3103);
   const server = createChainReceiptsServer();
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`ChainReceipts listening on http://127.0.0.1:${port} (Data by CoinGecko API)`);
+  // Local default is loopback only. Set HOST=0.0.0.0 when running inside a container or on a host.
+  const host = process.env.HOST || '127.0.0.1';
+  server.listen(port, host, () => {
+    console.log(`ChainReceipts listening on http://${host}:${port} (Data by CoinGecko API)`);
   });
 }
