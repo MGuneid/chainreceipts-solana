@@ -1,8 +1,10 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ReceiptCoinGeckoClient } from './receiptClient.mjs';
+import { createRateLimiter } from './rateLimit.mjs';
 import {
   aggregateDexFlows,
   analyzeTradeTape,
@@ -12,6 +14,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const PUBLIC_REAL = fs.realpathSync(PUBLIC_DIR);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -20,12 +23,39 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
 };
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(payload));
+}
+
+function getClientIp(req) {
+  const raw = String(req.socket?.remoteAddress || '').trim();
+  const normalized = raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+  return net.isIP(normalized) ? normalized : 'unknown';
+}
+
+function isAllowedOrigin(originHeader) {
+  if (originHeader === undefined) return true;
+  const val = Array.isArray(originHeader) ? originHeader[0] : String(originHeader);
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol !== 'http:') return false;
+    return parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+  } catch {
+    return false;
+  }
+}
+
+function safeDecode(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
 }
 
 function summarizeReceipt(r) {
@@ -36,24 +66,42 @@ function summarizeReceipt(r) {
     fetchedAtUtc: r.fetchedAtUtc,
     httpStatus: r.httpStatus,
     sha256Payload: r.sha256Payload,
+    canonicalSha256: r.canonicalSha256,
     itemCount: r.itemCount,
     sampleFields: r.sampleFields,
   };
 }
 
 function serveStatic(reqPath, res) {
-  const safePath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
-  const resolved = path.resolve(PUBLIC_DIR, safePath);
-  if (!resolved.startsWith(PUBLIC_DIR) || !fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+  const decoded = safeDecode(reqPath);
+  if (decoded === null || decoded.includes('\0')) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid request path' });
+  }
+  const safePath = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  const candidate = path.resolve(PUBLIC_REAL, safePath);
+  if (!candidate.startsWith(PUBLIC_REAL + path.sep)) {
     return sendJson(res, 404, { ok: false, error: 'Not found' });
   }
-  const ext = path.extname(resolved).toLowerCase();
+  let realFile;
+  try {
+    realFile = fs.realpathSync(candidate);
+  } catch {
+    return sendJson(res, 404, { ok: false, error: 'Not found' });
+  }
+  if (!realFile.startsWith(PUBLIC_REAL + path.sep) || fs.statSync(realFile).isDirectory()) {
+    return sendJson(res, 404, { ok: false, error: 'Not found' });
+  }
+  const ext = path.extname(realFile).toLowerCase();
   res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-  fs.createReadStream(resolved).pipe(res);
+  fs.createReadStream(realFile).pipe(res);
 }
 
 export function createChainReceiptsServer(options = {}) {
   const client = options.client || new ReceiptCoinGeckoClient();
+  const checkLimit = createRateLimiter({
+    rpm: options.rateLimitRpm ?? Number(process.env.RATE_LIMIT_RPM || 120),
+    nowFn: options.nowFn,
+  });
 
   async function buildOverview() {
     const [trRes, newRes] = await Promise.all([client.getTrendingPools(1), client.getNewPools(1)]);
@@ -75,14 +123,42 @@ export function createChainReceiptsServer(options = {}) {
 
   return http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      let url;
+      try {
+        url = new URL(req.url || '/', 'http://127.0.0.1');
+      } catch {
+        return sendJson(res, 400, { ok: false, error: 'Invalid request URL' });
+      }
       const p = url.pathname;
+
+      if (p.startsWith('/api/')) {
+        if (!isAllowedOrigin(req.headers.origin)) {
+          return sendJson(res, 403, { ok: false, error: 'Cross-origin request rejected' });
+        }
+        const ip = getClientIp(req);
+        const rl = checkLimit(ip);
+        const rlHeaders = {
+          'X-RateLimit-Limit': String(rl.limit),
+          'X-RateLimit-Remaining': String(rl.remaining === Infinity ? 'unlimited' : rl.remaining),
+        };
+        if (!rl.allowed) {
+          return sendJson(
+            res,
+            429,
+            { ok: false, error: 'Rate limit exceeded', retryAfterSec: rl.retryAfterSec },
+            { ...rlHeaders, 'Retry-After': String(rl.retryAfterSec) },
+          );
+        }
+        res.setHeader('X-RateLimit-Limit', rlHeaders['X-RateLimit-Limit']);
+        res.setHeader('X-RateLimit-Remaining', rlHeaders['X-RateLimit-Remaining']);
+      }
 
       if (req.method === 'GET' && p === '/api/health') {
         return sendJson(res, 200, {
           ok: true,
           service: 'ChainReceipts Solana Analytics',
-          attribution: 'Data by CoinGecko API',
+          version: '2.0.0',
+          attribution: 'Powered by CoinGecko API',
           tierStatus: client.statusSummary(),
           utc: new Date().toISOString(),
         });
@@ -94,7 +170,9 @@ export function createChainReceiptsServer(options = {}) {
       }
 
       if (req.method === 'GET' && p.startsWith('/api/pool/') && p.endsWith('/tape')) {
-        const addr = decodeURIComponent(p.slice('/api/pool/'.length, -'/tape'.length)).trim();
+        const decoded = safeDecode(p.slice('/api/pool/'.length, -'/tape'.length));
+        if (decoded === null) return sendJson(res, 400, { ok: false, error: 'Invalid pool address encoding' });
+        const addr = decoded.trim();
         if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)) {
           return sendJson(res, 400, { ok: false, error: 'Invalid Solana pool address' });
         }
@@ -112,7 +190,9 @@ export function createChainReceiptsServer(options = {}) {
       }
 
       if (req.method === 'GET' && p.startsWith('/api/receipt-verify/')) {
-        const id = decodeURIComponent(p.slice('/api/receipt-verify/'.length)).trim();
+        const decoded = safeDecode(p.slice('/api/receipt-verify/'.length));
+        if (decoded === null) return sendJson(res, 400, { ok: false, error: 'Invalid receipt ID encoding' });
+        const id = decoded.trim();
         const v = client.verifyReceipt(id);
         if (!v) {
           return sendJson(res, 404, { ok: false, error: 'Receipt not found (run /api/overview first)' });
@@ -121,7 +201,9 @@ export function createChainReceiptsServer(options = {}) {
       }
 
       if (req.method === 'GET' && p.startsWith('/api/receipt/')) {
-        const id = decodeURIComponent(p.slice('/api/receipt/'.length)).trim();
+        const decoded = safeDecode(p.slice('/api/receipt/'.length));
+        if (decoded === null) return sendJson(res, 400, { ok: false, error: 'Invalid receipt ID encoding' });
+        const id = decoded.trim();
         const rec = client.getReceipt(id);
         if (!rec) {
           return sendJson(res, 404, { ok: false, error: 'Receipt not found (run /api/overview first)' });
@@ -160,6 +242,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Local default is loopback only. Set HOST=0.0.0.0 when running inside a container or on a host.
   const host = process.env.HOST || '127.0.0.1';
   server.listen(port, host, () => {
-    console.log(`ChainReceipts listening on http://${host}:${port} (Data by CoinGecko API)`);
+    console.log(`ChainReceipts v2 listening on http://${host}:${port} (Powered by CoinGecko API)`);
   });
 }

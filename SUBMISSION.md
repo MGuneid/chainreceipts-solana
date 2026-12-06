@@ -29,12 +29,12 @@ Prep: `npm start`, open http://127.0.0.1:3103 at 1440 px wide, 100% zoom. Wait f
 
 | Time | Screen and exact clicks | Say |
 |---|---|---|
-| 0:00-0:15 | Page loaded. Point at the "Data by CoinGecko API" badge. | "Most crypto dashboards show numbers you cannot trace. ChainReceipts gives every figure a receipt." |
+| 0:00-0:15 | Page loaded. Point at the "Powered by CoinGecko API" badge. | "Most crypto dashboards show numbers you cannot trace. ChainReceipts gives every figure a receipt." |
 | 0:15-0:45 | Point at the three KPI cards, then the DEX volume-share bars. | "Live Solana pools from CoinGecko's onchain API: trending plus new. This is where the volume is flowing by DEX right now. This describes the sample CoinGecko lists as trending and new, not the whole market." |
 | 0:45-1:20 | Click a pool row, e.g. the second row. Point at buys, sells, net flow, then the largest trades table. Click one **Tx** link and show Solscan opening, then come back. | "Every pool gives its latest 300 trades: who is buying, who is selling, net flow, the biggest prints, each linked to the transaction on Solscan." |
 | 1:20-1:55 | Click **Verify SHA-256 Receipt** on the first KPI card. Point at the first line (integrity re-check PASS), endpoint, UTC time, digest. Close. | "This is the receipt for the number above: endpoint, time, SHA-256. The server re-hashes the stored data and it matches. It proves the data was not changed after fetching and records where it came from. It is not a signature from CoinGecko." |
 | 1:55-2:20 | Click **Export Verified Brief (.md)**. Scroll the preview to the receipts list. | "One click gives a Markdown brief with the DEX table, the top pools and the receipts behind them, ready for a newsletter." |
-| 2:20-2:35 | Terminal: `npm test`. Show README headings "How CoinGecko API is used" and "How Solana is used". | "Read-only, no wallet, no transactions. Tests cover hashing, aggregation and tamper detection. Data by CoinGecko API. Thanks." |
+| 2:20-2:35 | Terminal: `npm test`. Show README headings "How CoinGecko API is used" and "How Solana is used". | "Read-only, no wallet, no transactions. Tests cover hashing, aggregation, rate limiting, and tamper detection. Powered by CoinGecko API. Thanks." |
 
 ## Architecture
 

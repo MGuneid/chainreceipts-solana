@@ -35,9 +35,31 @@ export class ReceiptCoinGeckoClient {
     this.baseUrl = this.tier === 'pro' ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3';
     this.authHeader = this.tier === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
     this.cacheTtlMs = options.cacheTtlMs ?? 60_000;
+    const cap = Number(options.maxCacheEntries ?? 500);
+    this.maxCacheEntries = Number.isFinite(cap) && cap >= 1 ? Math.trunc(cap) : 500;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.cache = new Map();
     this.receiptStore = new Map();
+  }
+
+  _setCache(key, entry, now = Date.now()) {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    }
+    if (this.cache.size >= this.maxCacheEntries) {
+      for (const k of [...this.cache.keys()]) {
+        const v = this.cache.get(k);
+        if (v && v.expiresAt <= now) {
+          this.cache.delete(k);
+        }
+      }
+      while (this.cache.size >= this.maxCacheEntries) {
+        const oldestKey = this.cache.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.cache.delete(oldestKey);
+      }
+    }
+    this.cache.set(key, entry);
   }
 
   statusSummary() {
@@ -110,11 +132,16 @@ export class ReceiptCoinGeckoClient {
     const url = `${this.baseUrl}${endpoint}`;
     const now = Date.now();
     const cached = this.cache.get(url);
-    if (cached && cached.expiresAt > now) {
-      return { ...cached.value, cached: true };
+    if (cached) {
+      if (cached.expiresAt > now) {
+        this.cache.delete(url);
+        this.cache.set(url, cached);
+        return { ...cached.value, cached: true };
+      }
+      this.cache.delete(url);
     }
 
-    const headers = { Accept: 'application/json', 'User-Agent': 'ChainReceipts/1.0' };
+    const headers = { Accept: 'application/json', 'User-Agent': 'ChainReceipts/2.0' };
     if (this.apiKey) headers[this.authHeader] = this.apiKey;
 
     let lastStatus = 0;
@@ -138,7 +165,7 @@ export class ReceiptCoinGeckoClient {
             parsed,
           });
           const result = { ok: true, status: 200, receipt, data: parsed, cached: false };
-          this.cache.set(url, { expiresAt: now + this.cacheTtlMs, value: result });
+          this._setCache(url, { expiresAt: Date.now() + this.cacheTtlMs, value: result });
           return result;
         }
         lastError = `HTTP ${res.status}: ${rawText.slice(0, 160)}`;

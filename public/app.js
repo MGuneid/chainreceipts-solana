@@ -5,7 +5,9 @@ function esc(v) {
   return String(v ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function fmtUsd(n) {
@@ -94,9 +96,21 @@ async function loadPoolTape(pool) {
 }
 
 async function loadOverview() {
-  const res = await fetch('/api/overview');
-  const d = await res.json();
-  if (!d.ok) return;
+  let d;
+  try {
+    const res = await fetch('/api/overview');
+    d = await res.json();
+  } catch (err) {
+    d = { ok: false, error: err?.message || 'Failed to load Solana DEX overview' };
+  }
+  if (!d?.ok) {
+    const msg = esc(d?.error || 'Failed to load Solana DEX overview');
+    el('dex-flow-chart').innerHTML = `<p class="neg">${msg}</p>`;
+    el('pools-body').innerHTML = `<tr><td colspan="5" class="neg">${msg}</td></tr>`;
+    el('tape-summary').innerHTML = `<span class="neg">${msg}</span>`;
+    el('tape-body').innerHTML = `<tr><td colspan="4" class="muted">Unavailable</td></tr>`;
+    return;
+  }
 
   el('kpi-pools').textContent = d.uniquePoolCount;
   el('kpi-liq').textContent = fmtUsd(d.totalReserveUsd);

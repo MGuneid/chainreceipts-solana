@@ -1,6 +1,6 @@
 {
   "name": "chainreceipts-solana-analytics",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Verifiable Solana long-tail DEX liquidity-flow, trade-tape analytics & SHA-256 API-receipt brief exporter powered by CoinGecko API",
   "type": "module",
   "main": "src/server.mjs",

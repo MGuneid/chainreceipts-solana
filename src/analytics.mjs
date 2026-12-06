@@ -138,7 +138,7 @@ export function buildVerifiedBriefMarkdown({ overview, receipts = [] }) {
     '# ChainReceipts — Verifiable Solana Long-Tail Liquidity Brief',
     '',
     `**Generated UTC:** ${overview.generatedAtUtc}  `,
-    '**Attribution:** [Data by CoinGecko API](https://www.coingecko.com/en/api)',
+    '**Attribution:** [Powered by CoinGecko API](https://www.coingecko.com/en/api)',
     '',
     '## Executive Summary',
     `- **Unique Pools Sampled:** ${overview.uniquePoolCount}`,

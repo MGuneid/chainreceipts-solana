@@ -1,11 +1,11 @@
 # ChainReceipts: Solana DEX Flow Briefs With a Receipt for Every Number
 
 **Hackathon:** CoinGecko "Long Tail" on Solana (Superteam Earn), track **Analytics, Data & Media**
-**Attribution:** [Data by CoinGecko API](https://www.coingecko.com/en/api)
+**Attribution:** [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 
 ChainReceipts turns live CoinGecko onchain data for Solana pools into a readable liquidity-flow brief. For every CoinGecko call it keeps a "receipt": endpoint, UTC time, item count and a SHA-256 of the response. The web page shows DEX volume shares, a pool table and a 300-trade tape for any pool, and exports a Markdown brief that lists the receipts behind its figures.
 
-![ChainReceipts flow and tape](docs/screenshots/01-flow-tape.png)
+![ChainReceipts v2 flow and tape](docs/screenshot-v2.png)
 
 ## What works (checked on 2026-12-04)
 
@@ -42,11 +42,13 @@ A key is strongly recommended: the keyless public API is heavily rate limited. G
 
 Docker (for hosts such as Hugging Face Spaces or Render): `docker build -t chainreceipts . && docker run -p 7860:7860 -e COINGECKO_API_KEY=... chainreceipts`. In the container the server listens on `0.0.0.0:7860` (`HOST`, `PORT`).
 
+Optional environment variables: `PORT`, `HOST`, `RATE_LIMIT_RPM`.
+
 ## Known limits
 
 - The brief is a snapshot of whatever CoinGecko lists as trending or new at that moment. It describes flows; it does not predict anything.
 - Trending and new pools are a biased sample, so the DEX shares describe that sample, not the whole Solana market.
-- No persistence, auth or rate limiting.
+- No disk persistence or wallet auth; in-memory receipts cap at 100 and response cache caps at 500. Per-IP rate limiting defaults to `RATE_LIMIT_RPM=120` via `src/rateLimit.mjs` (emitting HTTP 429 + `Retry-After`).
 
 ```mermaid
 flowchart LR
