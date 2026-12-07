@@ -6,6 +6,7 @@ import { aggregateDexFlows, buildVerifiedBriefMarkdown } from '../src/analytics.
 import { createChainReceiptsServer } from '../src/server.mjs';
 import { createRateLimiter } from '../src/rateLimit.mjs';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 
 test('SHA-256 receipt generation is deterministic and stores verifiable metadata', () => {
@@ -298,4 +299,101 @@ test('Rate limiter returns 429 + Retry-After, resets with nowFn, and enforces 50
   assert.match(appJs, /&#39;/);
   assert.match(appJs, /&quot;/);
   assert.match(appJs, /if \(!d\?\.ok\)/);
+});
+
+function httpJsonRequest(port, { method = 'GET', reqPath = '/api/health', headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: reqPath, headers }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({ status: res.statusCode, text, json: JSON.parse(text) });
+      });
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+test('Server allows deployed HTTPS same-origin, SPACE_HOST, RENDER_EXTERNAL_URL, ALLOWED_ORIGINS, and rejects cross/insecure origins', async () => {
+  const client = new ReceiptCoinGeckoClient({ apiKey: 'unit-test-key' });
+  const server = createChainReceiptsServer({
+    client,
+    allowedOrigins: ['https://owner-chainreceipts.hf.space'],
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const prevSpace = process.env.SPACE_HOST;
+  const prevRender = process.env.RENDER_EXTERNAL_URL;
+  const prevAllowed = process.env.ALLOWED_ORIGINS;
+  try {
+    const port = server.address().port;
+
+    const sameHttps = await httpJsonRequest(port, {
+      method: 'GET',
+      reqPath: '/api/health',
+      headers: {
+        Host: 'chainreceipts-solana.onrender.com',
+        Origin: 'https://chainreceipts-solana.onrender.com',
+      },
+    });
+    assert.equal(sameHttps.status, 200);
+
+    const crossHttps = await httpJsonRequest(port, {
+      method: 'GET',
+      reqPath: '/api/health',
+      headers: {
+        Host: 'chainreceipts-solana.onrender.com',
+        Origin: 'https://evil.tld',
+      },
+    });
+    assert.equal(crossHttps.status, 403);
+
+    const insecureSameHost = await httpJsonRequest(port, {
+      method: 'GET',
+      reqPath: '/api/health',
+      headers: {
+        Host: 'chainreceipts-solana.onrender.com',
+        Origin: 'http://chainreceipts-solana.onrender.com',
+      },
+    });
+    assert.equal(insecureSameHost.status, 403);
+
+    const optAllowed = await httpJsonRequest(port, {
+      method: 'GET',
+      reqPath: '/api/health',
+      headers: {
+        Host: `127.0.0.1:${port}`,
+        Origin: 'https://owner-chainreceipts.hf.space',
+      },
+    });
+    assert.equal(optAllowed.status, 200);
+
+    process.env.SPACE_HOST = 'space-env-chainreceipts.hf.space';
+    process.env.RENDER_EXTERNAL_URL = 'https://env-chainreceipts.onrender.com';
+    process.env.ALLOWED_ORIGINS = 'https://custom.chainreceipts.example';
+
+    for (const origin of [
+      'https://space-env-chainreceipts.hf.space',
+      'https://env-chainreceipts.onrender.com',
+      'https://custom.chainreceipts.example',
+    ]) {
+      const r = await httpJsonRequest(port, {
+        method: 'GET',
+        reqPath: '/api/health',
+        headers: { Host: `127.0.0.1:${port}`, Origin: origin },
+      });
+      assert.equal(r.status, 200, `Expected ${origin} to be allowed`);
+    }
+  } finally {
+    if (prevSpace === undefined) delete process.env.SPACE_HOST;
+    else process.env.SPACE_HOST = prevSpace;
+    if (prevRender === undefined) delete process.env.RENDER_EXTERNAL_URL;
+    else process.env.RENDER_EXTERNAL_URL = prevRender;
+    if (prevAllowed === undefined) delete process.env.ALLOWED_ORIGINS;
+    else process.env.ALLOWED_ORIGINS = prevAllowed;
+    server.close();
+  }
 });

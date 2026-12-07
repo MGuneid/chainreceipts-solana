@@ -2,6 +2,8 @@
 
 **Hackathon:** CoinGecko "Long Tail" on Solana (Superteam Earn), track **Analytics, Data & Media**
 **Attribution:** [Powered by CoinGecko API](https://www.coingecko.com/en/api)
+**Live demo:** `<LIVE_URL>` *(deploy via `render.yaml` or `Dockerfile` / Hugging Face Spaces; see [`SUBMISSION.md`](SUBMISSION.md))*
+**Demo video:** `<VIDEO_URL>` *(2m 35s script and shot list in [`SUBMISSION.md`](SUBMISSION.md))*
 
 ChainReceipts turns live CoinGecko onchain data for Solana pools into a readable liquidity-flow brief. For every CoinGecko call it keeps a "receipt": endpoint, UTC time, item count and a SHA-256 of the response. The web page shows DEX volume shares, a pool table and a 300-trade tape for any pool, and exports a Markdown brief that lists the receipts behind its figures.
 
@@ -35,14 +37,18 @@ Needs Node.js 24 (tested on 24.21). No `npm install` needed: zero dependencies.
 ```bash
 cp .env.example .env        # put your CoinGecko key in COINGECKO_API_KEY
 npm start                   # http://127.0.0.1:3103
-npm test                    # unit tests always run; the live test runs only if a key is set
+npm test                    # 7 local/HTTP checks (+ live check when COINGECKO_API_KEY is set)
 ```
 
 A key is strongly recommended: the keyless public API is heavily rate limited. Get the free hackathon Analyst key at https://tally.so/r/4arjxO (form closes 12 Dec 2026 23:59 UTC) and set `COINGECKO_API_TIER=pro`; a free Demo key also works for everything here.
 
-Docker (for hosts such as Hugging Face Spaces or Render): `docker build -t chainreceipts . && docker run -p 7860:7860 -e COINGECKO_API_KEY=... chainreceipts`. In the container the server listens on `0.0.0.0:7860` (`HOST`, `PORT`).
+## Deploy (Render or Hugging Face Spaces)
 
-Optional environment variables: `PORT`, `HOST`, `RATE_LIMIT_RPM`.
+- **Render (`render.yaml`):** Free Node 24 web service (`buildCommand: node --version`, `startCommand: npm start`, `healthCheckPath: /api/health`). Set secret env var `COINGECKO_API_KEY` and `COINGECKO_API_TIER=pro` (or `demo`).
+- **Hugging Face Spaces (`Dockerfile`):** Node 24 Alpine container exposing `7860` (`HOST=0.0.0.0 PORT=7860`, non-root `USER node`): `docker build -t chainreceipts . && docker run -p 7860:7860 -e COINGECKO_API_KEY=... chainreceipts`.
+- **Same-origin HTTPS security:** Deployed same-origin HTTPS `Host` headers plus `RENDER_EXTERNAL_URL`, `SPACE_HOST`, and optional comma-separated `ALLOWED_ORIGINS` are accepted on `/api/*`, while cross-origin and plain HTTP public origins return HTTP `403`.
+
+Optional environment variables: `PORT`, `HOST`, `RATE_LIMIT_RPM`, `ALLOWED_ORIGINS`.
 
 ## Known limits
 

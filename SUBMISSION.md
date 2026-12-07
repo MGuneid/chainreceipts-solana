@@ -2,6 +2,9 @@
 
 Track: **Analytics, Data & Media** (CoinGecko "Long Tail" on Solana, Superteam Earn)
 Deadline: 15 Dec 2026 23:59 UTC (4:59 PM Calgary)
+Attribution: [Powered by CoinGecko API](https://www.coingecko.com/en/api)
+Live demo slot: `<LIVE_URL>`
+Demo video slot: `<VIDEO_URL>`
 
 ## Pitch (one paragraph)
 
@@ -13,7 +16,7 @@ Crypto dashboards show numbers you cannot trace. ChainReceipts builds a liquidit
 - Pool tape: last 300 trades, buy/sell counts and USD, net flow, 15 largest trades with Solscan links.
 - Receipts with integrity re-check (stored payload re-hashed vs digest at fetch time).
 - Markdown brief export (preview panel in the page; also `/api/brief/export`).
-- 6 tests: hashing, aggregation and brief, receipt integrity (`canonicalSha256` + `sha256Payload`) and tamper detection, offline mocked HTTP routes, bounded rate limiter (`429`), and live CoinGecko integration test (runs when `COINGECKO_API_KEY` is set).
+- 7 tests: hashing, aggregation and brief, receipt integrity (`canonicalSha256` + `sha256Payload`) and tamper detection, offline mocked HTTP routes, bounded rate limiter (`429`), deployed HTTPS same-origin + allowlist checks, and live CoinGecko integration test (runs when `COINGECKO_API_KEY` is set).
 
 ## How to run
 
@@ -54,3 +57,39 @@ Node http server (src/server.mjs)  -- key stays server-side
 - Receipts are self-attested and kept in memory (last 100); they reset on restart. Not signed, not anchored on chain.
 - Trending and new pools are a biased sample; the brief describes flows and gives no predictions or insight beyond the numbers.
 - Code was written by an AI agent in one session (disclosed in README).
+
+## Deploy Config (Render Blueprint + Hugging Face Spaces Docker)
+
+### Option A — Render Web Service (`render.yaml`)
+- Uses included [`render.yaml`](render.yaml) (`runtime: node`, `NODE_VERSION=24`, `HOST=0.0.0.0`, `startCommand: npm start`, `healthCheckPath: /api/health`).
+- Add `COINGECKO_API_KEY` (secret) and keep `COINGECKO_API_TIER=pro` (or `demo`).
+
+### Option B — Hugging Face Spaces (`Dockerfile`)
+- Create a **Docker** Space (CPU basic free), copy `src/`, `public/`, `package.json`, `Dockerfile`, `.dockerignore`, `.env.example`, `LICENSE` (keep the Space's own `README.md` YAML header and ensure `app_port: 7860` is present):
+
+```yaml
+---
+title: ChainReceipts Solana Analytics
+emoji: 🧾
+sdk: docker
+app_port: 7860
+---
+```
+
+- Add Space secrets: `COINGECKO_API_KEY` and `COINGECKO_API_TIER=pro`. `Dockerfile` binds `HOST=0.0.0.0`, `PORT=7860`, and runs as non-root `USER node`.
+
+## Submission Form Answers (Superteam Earn — Analytics, Data & Media)
+
+Listing: `https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data`
+
+- **Public GitHub repository:** `https://github.com/<GITHUB_USER>/chainreceipts-solana`
+- **Demo video (up to 3 minutes):** `<VIDEO_URL>`
+- **Project name and one-line pitch:**
+  `ChainReceipts: a Solana DEX liquidity-flow brief where every number has an endpoint, UTC timestamp, and verifiable SHA-256 receipt of the raw + canonical CoinGecko response, with one-click Markdown export. Live: <LIVE_URL>`
+- **What role does CoinGecko API play in your project?**
+  `CoinGecko onchain data is the sole market source. ChainReceipts calls /onchain/networks/solana/trending_pools, /new_pools, and /pools/{pool}/trades, attaches a cryptographic SHA-256 + canonicalSha256 receipt to every fetch, and builds DEX volume shares, the 300-trade buy/sell tape, and the exported Markdown brief from that data. A 60-second cached server proxy keeps the key off the browser, and "Powered by CoinGecko API" (hyperlinked) appears on every screen and in every exported brief.`
+- **How does your project use Solana?**
+  `All analytics cover Solana onchain pools, DEX names, 300-trade tapes, maker addresses, and transaction hashes via CoinGecko, with every trade linked directly to its Solscan transaction. Read-only: no wallet, no signing, no transactions, and no direct RPC.`
+- **Team members' X handles:** `<YOUR_X_HANDLE>`
+- **Any feedback (optional):**
+  `The /pools/{pool}/trades endpoint returns the latest 300 trades with maker addresses and transaction hashes, making per-pool provenance and flow analysis straightforward. Optional cursor pagination for deeper historical trade tapes would further benefit analytics tools.`
