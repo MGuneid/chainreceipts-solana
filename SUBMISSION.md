@@ -7,13 +7,13 @@ Deadline: 15 Dec 2026 23:59 UTC (4:59 PM Calgary)
 
 Crypto dashboards show numbers you cannot trace. ChainReceipts builds a liquidity-flow brief from live CoinGecko onchain data for Solana and attaches a receipt to every call it made: endpoint, UTC time, and a SHA-256 of the response. You see which DEXs carry the volume among trending and new pools, drill into any pool's 300-trade tape with Solscan links, re-check a receipt's integrity, and export the brief as Markdown with its receipts listed, ready for a newsletter or post.
 
-## Features that really work (run on 2026-12-04)
+## Features that really work (run on 2026-12-06)
 
 - Overview: ~40 unique Solana pools, combined liquidity and 24h volume, DEX volume-share bars, pool table.
 - Pool tape: last 300 trades, buy/sell counts and USD, net flow, 15 largest trades with Solscan links.
 - Receipts with integrity re-check (stored payload re-hashed vs digest at fetch time).
 - Markdown brief export (preview panel in the page; also `/api/brief/export`).
-- 4 tests: hashing, aggregation and brief, receipt integrity/tamper detection, one live HTTP test (runs only with a key).
+- 6 tests: hashing, aggregation and brief, receipt integrity (`canonicalSha256` + `sha256Payload`) and tamper detection, offline mocked HTTP routes, bounded rate limiter (`429`), and live CoinGecko integration test (runs when `COINGECKO_API_KEY` is set).
 
 ## How to run
 

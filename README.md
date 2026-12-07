@@ -7,7 +7,7 @@ ChainReceipts turns live CoinGecko onchain data for Solana pools into a readable
 
 ![ChainReceipts v2 flow and tape](docs/screenshot-v2.png)
 
-## What works (checked on 2026-12-04)
+## What works (checked on 2026-12-06)
 
 - Overview of about 40 unique Solana pools (trending plus new), total liquidity and 24h volume, DEX volume-share bars.
 - Click a pool for its latest 300 trades: buys vs sells, net flow in USD, largest 15 trades with Solscan links.
