@@ -82,7 +82,7 @@ app_port: 7860
 
 Listing: `https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data`
 
-- **Public GitHub repository:** `https://github.com/<GITHUB_USER>/chainreceipts-solana`
+- **Public GitHub repository:** `https://github.com/MGuneid/chainreceipts-solana`
 - **Demo video (up to 3 minutes):** `<VIDEO_URL>`
 - **Project name and one-line pitch:**
   `ChainReceipts: a Solana DEX liquidity-flow brief where every number has an endpoint, UTC timestamp, and verifiable SHA-256 receipt of the raw + canonical CoinGecko response, with one-click Markdown export. Live: <LIVE_URL>`
