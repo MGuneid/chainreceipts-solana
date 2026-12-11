@@ -56,7 +56,6 @@ Node http server (src/server.mjs)  -- key stays server-side
 - Read-only. No wallet, signing, transaction, program or direct RPC.
 - Receipts are self-attested and kept in memory (last 100); they reset on restart. Not signed, not anchored on chain.
 - Trending and new pools are a biased sample; the brief describes flows and gives no predictions or insight beyond the numbers.
-- Code was written by an AI agent in one session (disclosed in README).
 
 ## Deploy Config (Render Blueprint + Hugging Face Spaces Docker)
 
