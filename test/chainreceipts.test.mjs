@@ -397,3 +397,44 @@ test('Server allows deployed HTTPS same-origin, SPACE_HOST, RENDER_EXTERNAL_URL,
     server.close();
   }
 });
+
+test('Trusted-proxy X-Forwarded-For applies per-IP rate limiting on rightmost client IP when SPACE_HOST is set', async () => {
+  let fakeNow = 1_000_000;
+  const client = new ReceiptCoinGeckoClient({ apiKey: 'unit-test-key' });
+  const server = createChainReceiptsServer({ client, rateLimitRpm: 2, nowFn: () => fakeNow });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const prevSpace = process.env.SPACE_HOST;
+  try {
+    process.env.SPACE_HOST = 'chainreceipts.hf.space';
+    const port = server.address().port;
+
+    const ip1First = await httpJsonRequest(port, {
+      reqPath: '/api/health',
+      headers: { 'X-Forwarded-For': '198.51.100.1, 203.0.113.10' },
+    });
+    assert.equal(ip1First.status, 200);
+
+    const ip1Second = await httpJsonRequest(port, {
+      reqPath: '/api/health',
+      headers: { 'X-Forwarded-For': '198.51.100.1, 203.0.113.10' },
+    });
+    assert.equal(ip1Second.status, 200);
+
+    const ip2First = await httpJsonRequest(port, {
+      reqPath: '/api/health',
+      headers: { 'X-Forwarded-For': '198.51.100.1, 203.0.113.11' },
+    });
+    assert.equal(ip2First.status, 200);
+
+    const ip1Third = await httpJsonRequest(port, {
+      reqPath: '/api/health',
+      headers: { 'X-Forwarded-For': '198.51.100.99, 203.0.113.10' },
+    });
+    assert.equal(ip1Third.status, 429);
+  } finally {
+    if (prevSpace === undefined) delete process.env.SPACE_HOST;
+    else process.env.SPACE_HOST = prevSpace;
+    server.close();
+  }
+});

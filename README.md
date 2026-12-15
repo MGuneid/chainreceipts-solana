@@ -9,6 +9,8 @@ ChainReceipts turns live CoinGecko onchain data for Solana pools into a readable
 
 ![ChainReceipts v2 flow and tape](docs/screenshot-v2.png)
 
+![ChainReceipts Receipt Integrity & Brief Export](docs/screenshots/02-receipt-modal-brief.png)
+
 ## What works (checked on 2026-12-06)
 
 - Overview of about 40 unique Solana pools (trending plus new), total liquidity and 24h volume, DEX volume-share bars.
@@ -37,10 +39,10 @@ Needs Node.js 24 (tested on 24.21). No `npm install` needed: zero dependencies.
 ```bash
 cp .env.example .env        # put your CoinGecko key in COINGECKO_API_KEY
 npm start                   # http://127.0.0.1:3103
-npm test                    # 7 local/HTTP checks (+ live check when COINGECKO_API_KEY is set)
+npm test                    # 8 local/HTTP checks (+ live check when COINGECKO_API_KEY is set)
 ```
 
-A key is strongly recommended: the keyless public API is heavily rate limited. Get the free hackathon Analyst key at https://tally.so/r/4arjxO (form closes 12 Dec 2026 23:59 UTC) and set `COINGECKO_API_TIER=pro`; a free Demo key also works for everything here.
+A key is strongly recommended: the keyless public API is heavily rate limited. Set `COINGECKO_API_KEY` and `COINGECKO_API_TIER=pro` for Analyst/Pro keys; a free Demo key also works cleanly for every endpoint here.
 
 ## Deploy (Render or Hugging Face Spaces)
 

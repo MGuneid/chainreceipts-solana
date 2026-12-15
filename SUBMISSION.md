@@ -16,7 +16,7 @@ Crypto dashboards show numbers you cannot trace. ChainReceipts builds a liquidit
 - Pool tape: last 300 trades, buy/sell counts and USD, net flow, 15 largest trades with Solscan links.
 - Receipts with integrity re-check (stored payload re-hashed vs digest at fetch time).
 - Markdown brief export (preview panel in the page; also `/api/brief/export`).
-- 7 tests: hashing, aggregation and brief, receipt integrity (`canonicalSha256` + `sha256Payload`) and tamper detection, offline mocked HTTP routes, bounded rate limiter (`429`), deployed HTTPS same-origin + allowlist checks, and live CoinGecko integration test (runs when `COINGECKO_API_KEY` is set).
+- 8 tests: hashing, aggregation and brief, receipt integrity (`canonicalSha256` + `sha256Payload`) and tamper detection, offline mocked HTTP routes, bounded rate limiter (`429`), deployed HTTPS same-origin + allowlist checks, trusted-proxy `X-Forwarded-For` per-IP rate limiting, and live CoinGecko integration test (runs when `COINGECKO_API_KEY` is set).
 
 ## How to run
 

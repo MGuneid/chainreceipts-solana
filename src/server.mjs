@@ -33,6 +33,20 @@ function sendJson(res, status, payload, extraHeaders = {}) {
 }
 
 function getClientIp(req) {
+  const behindTrustedProxy = Boolean(
+    String(process.env.SPACE_HOST || '').trim() ||
+    String(process.env.RENDER_EXTERNAL_URL || '').trim() ||
+    String(process.env.RENDER || '').trim(),
+  );
+  if (behindTrustedProxy) {
+    const xff = req.headers?.['x-forwarded-for'];
+    const rawXff = Array.isArray(xff) ? xff[xff.length - 1] : String(xff || '');
+    const parts = rawXff.split(',').map((s) => s.trim()).filter(Boolean);
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      const ip = parts[i].startsWith('::ffff:') ? parts[i].slice(7) : parts[i];
+      if (net.isIP(ip)) return ip;
+    }
+  }
   const raw = String(req.socket?.remoteAddress || '').trim();
   const normalized = raw.startsWith('::ffff:') ? raw.slice(7) : raw;
   return net.isIP(normalized) ? normalized : 'unknown';

@@ -1,4 +1,4 @@
-const state = { overviewReceiptIds: [], tapeReceiptId: null, pools: [] };
+const state = { overviewReceiptIds: [], tapeReceiptId: null, tapeRequestId: 0, pools: [] };
 const el = (id) => document.getElementById(id);
 
 function esc(v) {
@@ -12,9 +12,11 @@ function esc(v) {
 
 function fmtUsd(n) {
   const num = Number(n || 0);
-  if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
-  if (num >= 1_000) return `$${(num / 1_000).toFixed(1)}K`;
-  return `$${num.toFixed(2)}`;
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1)}K`;
+  return `${sign}$${abs.toFixed(2)}`;
 }
 
 function renderFlowSvg(dexFlows) {
@@ -43,16 +45,27 @@ async function openReceiptModal(receiptId) {
   if (!receiptId) return;
   el('modal-json').textContent = 'Loading cryptographic SHA-256 receipt...';
   el('receipt-modal').classList.remove('hidden');
-  const res = await fetch(`/api/receipt/${encodeURIComponent(receiptId)}`);
-  const d = await res.json();
-  if (!d.ok) {
-    el('modal-json').textContent = `Error: ${d.error}`;
+  let d;
+  try {
+    const res = await fetch(`/api/receipt/${encodeURIComponent(receiptId)}`);
+    d = await res.json();
+  } catch (err) {
+    el('modal-json').textContent = `Error: ${err?.message || 'Failed to load receipt'}`;
+    return;
+  }
+  if (!d?.ok) {
+    el('modal-json').textContent = `Error: ${d?.error || 'Receipt not found'}`;
     return;
   }
   const { rawPayload, ...meta } = d.receipt;
-  const vRes = await fetch(`/api/receipt-verify/${encodeURIComponent(receiptId)}`);
-  const v = await vRes.json();
-  const integrity = v.ok
+  let v = { ok: false };
+  try {
+    const vRes = await fetch(`/api/receipt-verify/${encodeURIComponent(receiptId)}`);
+    v = await vRes.json();
+  } catch {
+    // keep unavailable state
+  }
+  const integrity = v?.ok
     ? `Integrity re-check: ${v.verification.integrityOk ? 'PASS' : 'FAIL'} (stored payload re-hashed to ${v.verification.recomputedSha256.slice(0, 16)}...)`
     : 'Integrity re-check unavailable';
   el('modal-json').textContent = `${integrity}
@@ -65,11 +78,33 @@ async function openReceiptModal(receiptId) {
 }
 
 async function loadPoolTape(pool) {
+  state.tapeRequestId = (state.tapeRequestId || 0) + 1;
+  const reqId = state.tapeRequestId;
+  state.tapeReceiptId = null;
+  el('verify-tape-btn').disabled = true;
+  el('tape-body').innerHTML = '';
   el('tape-summary').innerHTML = `Loading 300-trade tape for <strong>${esc(pool.name)}</strong>...`;
-  const res = await fetch(`/api/pool/${encodeURIComponent(pool.poolAddress)}/tape`);
-  const d = await res.json();
-  if (!d.ok) {
-    el('tape-summary').innerHTML = `<span class="neg">${esc(d.error || 'Failed to load tape')}</span>`;
+  let d;
+  try {
+    const res = await fetch(`/api/pool/${encodeURIComponent(pool.poolAddress)}/tape`);
+    if (!res.ok) {
+      let errMsg = `Failed to load trade tape (HTTP ${res.status})`;
+      try {
+        const errBody = await res.json();
+        if (errBody?.error) errMsg = errBody.error;
+      } catch {
+        // non-json error body
+      }
+      d = { ok: false, error: errMsg };
+    } else {
+      d = await res.json();
+    }
+  } catch (err) {
+    d = { ok: false, error: err?.message || 'Failed to load trade tape' };
+  }
+  if (reqId !== state.tapeRequestId) return;
+  if (!d?.ok) {
+    el('tape-summary').innerHTML = `<span class="neg">${esc(d?.error || 'Failed to load tape')}</span>`;
     return;
   }
   state.tapeReceiptId = d.receipt?.receiptId || null;
@@ -159,9 +194,23 @@ el('verify-tape-btn').addEventListener('click', () => {
 el('close-modal-btn').addEventListener('click', () => el('receipt-modal').classList.add('hidden'));
 el('close-brief-btn').addEventListener('click', () => el('brief-preview-panel').classList.add('hidden'));
 el('export-brief-btn').addEventListener('click', async () => {
-  const res = await fetch('/api/brief/export?format=markdown');
-  const md = await res.text();
-  el('brief-preview').textContent = md;
+  try {
+    const res = await fetch('/api/brief/export?format=markdown');
+    const text = await res.text();
+    if (!res.ok) {
+      let errMsg = `Export failed (HTTP ${res.status})`;
+      try {
+        errMsg = JSON.parse(text)?.error || errMsg;
+      } catch {
+        // non-json error body
+      }
+      el('brief-preview').textContent = `Error: ${errMsg}`;
+    } else {
+      el('brief-preview').textContent = text;
+    }
+  } catch (err) {
+    el('brief-preview').textContent = `Error: ${err?.message || 'Failed to export brief'}`;
+  }
   el('brief-preview-panel').classList.remove('hidden');
 });
 
