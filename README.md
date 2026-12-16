@@ -3,7 +3,7 @@
 **Hackathon:** CoinGecko "Long Tail" on Solana (Superteam Earn), track **Analytics, Data & Media**
 **Attribution:** [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 **Live demo:** `<LIVE_URL>` *(deploy via `render.yaml` or `Dockerfile` / Hugging Face Spaces; see [`SUBMISSION.md`](SUBMISSION.md))*
-**Demo video:** `<VIDEO_URL>` *(2m 35s script and shot list in [`SUBMISSION.md`](SUBMISSION.md))*
+**Demo video:** https://youtu.be/Njp17t88oMk *(1m 19s live walkthrough; shot list in [`SUBMISSION.md`](SUBMISSION.md))*
 
 ChainReceipts turns live CoinGecko onchain data for Solana pools into a readable liquidity-flow brief. For every CoinGecko call it keeps a "receipt": endpoint, UTC time, item count and a SHA-256 of the response. The web page shows DEX volume shares, a pool table and a 300-trade tape for any pool, and exports a Markdown brief that lists the receipts behind its figures.
 

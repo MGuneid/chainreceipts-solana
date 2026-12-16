@@ -4,7 +4,7 @@ Track: **Analytics, Data & Media** (CoinGecko "Long Tail" on Solana, Superteam E
 Deadline: 15 Dec 2026 23:59 UTC (4:59 PM Calgary)
 Attribution: [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 Live demo slot: `<LIVE_URL>`
-Demo video slot: `<VIDEO_URL>`
+Demo video slot: https://youtu.be/Njp17t88oMk
 
 ## Pitch (one paragraph)
 
@@ -82,7 +82,7 @@ app_port: 7860
 Listing: `https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data`
 
 - **Public GitHub repository:** `https://github.com/MGuneid/chainreceipts-solana`
-- **Demo video (up to 3 minutes):** `<VIDEO_URL>`
+- **Demo video (up to 3 minutes):** https://youtu.be/Njp17t88oMk
 - **Project name and one-line pitch:**
   `ChainReceipts: a Solana DEX liquidity-flow brief where every number has an endpoint, UTC timestamp, and verifiable SHA-256 receipt of the raw + canonical CoinGecko response, with one-click Markdown export. Live: <LIVE_URL>`
 - **What role does CoinGecko API play in your project?**
